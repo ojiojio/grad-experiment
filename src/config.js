@@ -22,6 +22,17 @@ export const baseConfig = {
     nonsocial: 'audio/nonsocialStereo.wav',
   },
 
+  // ストループ課題の刺激(S2)
+  // id はデータの color 列、word は word 列、key は正解キー(jsPsych の key は小文字)
+  stroopColors: [
+    { id: 'red', word: 'あか', hex: '#FF3333', key: 'd' },
+    { id: 'blue', word: 'あお', hex: '#3399FF', key: 'f' },
+    { id: 'green', word: 'みどり', hex: '#33CC33', key: 'j' },
+    { id: 'yellow', word: 'きいろ', hex: '#FFEE00', key: 'k' },
+  ],
+  congruentRatio: 0.5, // 一致試行の割合(練習・基準・本番で共通)
+  maxRunLength: 2, // 文字色・単語が同じでよい連続回数の上限(3回連続は禁止)
+
   // 本番(S4以降で使う)
   mainTrialsPerSession: 100,
   soundExcludeFirst: 10,
