@@ -56,3 +56,10 @@ export function formResponseToColumns(response, fields, config) {
   }
   return out;
 }
+
+// 列にした回答の中に、retry の印が付いた選択肢(答え直してもらうもの)があれば true
+export function needsRetry(columns, fields) {
+  return fields.some(
+    (f) => f.type === 'radio' && f.options.some((o) => o.retry && columns[f.name] === o.value),
+  );
+}

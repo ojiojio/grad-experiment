@@ -3,7 +3,7 @@
 // jsPsychSurveyHtmlForm / jsPsychHtmlKeyboardResponse / jsPsychHtmlButtonResponse / jsPsychCallFunction は
 // index.html で読み込んだグローバル。
 
-import { makeLrSequence, scoreLrAttempt, lrNextStep, formResponseToColumns } from '../preflight.js';
+import { makeLrSequence, scoreLrAttempt, lrNextStep, formResponseToColumns, needsRetry } from '../preflight.js';
 import { playSound, playTone } from '../audio.js';
 
 const BUTTON_SELECTOR = '#jspsych-html-button-response-btngroup button';
@@ -67,10 +67,11 @@ function fieldHtml(f, config) {
   return `<fieldset class="form-field"><legend class="form-label">${f.label}</legend>${options}</fieldset>`;
 }
 
+// preamble は文字列か、文字列を返す関数(表示するたびに呼ぶ)
 function buildForm(config, { preamble, fields, rowType }) {
   return {
     type: jsPsychSurveyHtmlForm,
-    preamble: `<div class="instructions">${preamble}</div>`,
+    preamble: () => `<div class="instructions">${typeof preamble === 'function' ? preamble() : preamble}</div>`,
     html: `<div class="instructions">${fields.map((f) => fieldHtml(f, config)).join('')}</div>`,
     button_label: config.text.formButton,
     data: { row_type: rowType },
@@ -88,13 +89,27 @@ export function buildParticipantInfo(config) {
   });
 }
 
-// どう答えても先へ進む(除外するかは分析で決める)
+// retry の印が付いた選択肢(イヤホン・ヘッドホンなし)を選んだら、environmentRetry を出して同じ質問に戻す。
+// それ以外はどう答えても先へ進む(除外するかは分析で決める)。答えるたびに1行残し、env_attempt に何回目かを入れる
 export function buildEnvironment(config) {
-  return buildForm(config, {
-    preamble: config.text.environmentPreamble,
-    fields: config.environmentFields,
+  const text = config.text;
+  const fields = config.environmentFields;
+  let attempt = 0;
+  let retry = false;
+  const form = buildForm(config, {
+    preamble: () => (retry ? text.environmentRetry : '') + text.environmentPreamble,
+    fields,
     rowType: 'environment',
   });
+  const toColumns = form.on_finish;
+  form.on_finish = (d) => {
+    toColumns(d);
+    attempt++;
+    retry = needsRetry(d, fields);
+    d.env_attempt = attempt;
+    d.env_retry = retry;
+  };
+  return { timeline: [form], loop_function: () => retry };
 }
 
 // ---- 開始前の注意 ----

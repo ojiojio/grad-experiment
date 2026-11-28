@@ -99,7 +99,17 @@ export const baseConfig = {
         { value: 'problem', label: '問題あり' },
       ],
     },
+    {
+      name: 'hearing',
+      type: 'radio',
+      label: '聞こえ(聴力)に問題がありますか',
+      options: [
+        { value: 'no_problem', label: '問題なし' },
+        { value: 'problem', label: '問題あり' },
+      ],
+    },
   ],
+  // retry: true の選択肢を選んだら、text.environmentRetry を出して同じ質問に戻す。それ以外はどう答えても記録だけして先へ
   environmentFields: [
     {
       name: 'env_pc',
@@ -135,7 +145,7 @@ export const baseConfig = {
       options: [
         { value: 'earphones', label: 'イヤホン' },
         { value: 'headphones', label: 'ヘッドホン' },
-        { value: 'none', label: 'どちらも使っていない' },
+        { value: 'none', label: 'どちらも使っていない', retry: true },
       ],
     },
   ],
@@ -194,6 +204,7 @@ export const baseConfig = {
     consentButton: '開始',
     participantInfoPreamble: '<p>あなたについて教えてください(すべて必須)。</p>',
     environmentPreamble: '<p>いまの環境について教えてください(すべて必須)。</p>',
+    environmentRetry: '<p class="notice">イヤホンかヘッドホンを付けてから答え直してください。</p>',
     formButton: '次へ',
     preStartNotice:
       '<p>始める前に、次のことをお願いします。</p>' +

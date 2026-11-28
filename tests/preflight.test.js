@@ -6,6 +6,7 @@ import {
   lrNextStep,
   validateAge,
   formResponseToColumns,
+  needsRetry,
 } from '../src/preflight.js';
 
 const config = { lrTestPerSide: 2, ageMin: 18, ageMax: 99 };
@@ -81,4 +82,23 @@ test('formResponseToColumns: 未回答・選択肢にない値・範囲外の年
   assert.throws(() => formResponseToColumns({ age: '21' }, fields, config));
   assert.throws(() => formResponseToColumns({ age: '21', gender: 'x' }, fields, config));
   assert.throws(() => formResponseToColumns({ age: '5', gender: 'male' }, fields, config));
+});
+
+const envFields = [
+  { name: 'env_pc', type: 'radio', options: [{ value: 'yes' }, { value: 'no' }] },
+  {
+    name: 'env_audio_device',
+    type: 'radio',
+    options: [{ value: 'earphones' }, { value: 'headphones' }, { value: 'none', retry: true }],
+  },
+];
+
+test('needsRetry: retry の印が付いた選択肢を選んでいれば true', () => {
+  assert.equal(needsRetry({ env_pc: 'yes', env_audio_device: 'none' }, envFields), true);
+  assert.equal(needsRetry({ env_pc: 'no', env_audio_device: 'none' }, envFields), true);
+});
+
+test('needsRetry: retry の印がない選択肢だけなら false(PC でない等は記録だけ)', () => {
+  assert.equal(needsRetry({ env_pc: 'no', env_audio_device: 'earphones' }, envFields), false);
+  assert.equal(needsRetry({ env_pc: 'yes', env_audio_device: 'headphones' }, envFields), false);
 });
