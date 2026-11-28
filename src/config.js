@@ -72,6 +72,81 @@ export const baseConfig = {
   // 5件法の選択肢(左から 1〜5)。文言は両端だけ
   likertLabels: ['1<br>全くそう思わない', '2', '3', '4', '5<br>とてもそう思う'],
 
+  // 開始前の画面(S7)
+  // 参加者情報・環境の自己申告。全問必須。name はデータの列名、value はデータに残す値
+  // type:age = 数字入力(ageMin〜ageMax の整数)/ radio = 1つ選ぶ
+  ageMin: 18,
+  ageMax: 99,
+  participantInfoFields: [
+    { name: 'age', type: 'age', label: '年齢' },
+    {
+      name: 'gender',
+      type: 'radio',
+      label: '性別',
+      options: [
+        { value: 'male', label: '男性' },
+        { value: 'female', label: '女性' },
+        { value: 'other', label: 'その他' },
+        { value: 'no_answer', label: '回答しない' },
+      ],
+    },
+    {
+      name: 'color_vision',
+      type: 'radio',
+      label: '色の見え方(色覚)に問題がありますか',
+      options: [
+        { value: 'no_problem', label: '問題なし' },
+        { value: 'problem', label: '問題あり' },
+      ],
+    },
+  ],
+  environmentFields: [
+    {
+      name: 'env_pc',
+      type: 'radio',
+      label: 'パソコンで実施していますか',
+      options: [
+        { value: 'yes', label: 'はい' },
+        { value: 'no', label: 'いいえ' },
+      ],
+    },
+    {
+      name: 'env_quiet',
+      type: 'radio',
+      label: '静かな部屋にいますか',
+      options: [
+        { value: 'yes', label: 'はい' },
+        { value: 'no', label: 'いいえ' },
+      ],
+    },
+    {
+      name: 'env_alone',
+      type: 'radio',
+      label: '部屋に一人ですか',
+      options: [
+        { value: 'yes', label: 'はい' },
+        { value: 'no', label: 'いいえ' },
+      ],
+    },
+    {
+      name: 'env_audio_device',
+      type: 'radio',
+      label: 'イヤホンとヘッドホンのどちらを使っていますか',
+      options: [
+        { value: 'earphones', label: 'イヤホン' },
+        { value: 'headphones', label: 'ヘッドホン' },
+        { value: 'none', label: 'どちらも使っていない' },
+      ],
+    },
+  ],
+  // 左右判定テスト
+  lrToneHz: 1000,
+  lrToneSeconds: 0.5,
+  lrToneGain: 0.3, // 仮
+  lrToneRampMs: 10, // 音の始めと終わりの立ち上がり・立ち下がり(プチ音を防ぐ。仮)
+  lrTestPerSide: 2, // 左・右それぞれ何回鳴らすか
+  lrTestMaxAttempts: 3,
+
   // 条件(S5)。soundType は soundFiles のキーで、sound_type 列の値にもなる
   // mode:none = 鳴らさない / contingent = 随伴(rt > 閾値)/ noncontingent = 非随伴(決めた位置)
   conditions: {
@@ -107,6 +182,47 @@ export const baseConfig = {
     startButton: 'クリックして開始',
     loading: '<p>準備しています。しばらくお待ちください…</p>',
     ready: '<p>準備ができました。Enter キーを押して進んでください。</p>',
+
+    // 開始前の画面(S7)。すべて仮の文章(研究室の確認後に差し替える)
+    consent:
+      '<h2>実験の説明</h2>' +
+      '<p>この実験では、画面に表示される文字の色をキーで答える課題を行います。</p>' +
+      '<p>途中で音が聞こえることがあります。イヤホンかヘッドホンを付けて行ってください。</p>' +
+      '<p>参加は自由です。<strong>途中でやめたくなったら、いつでもこのページを閉じてやめることができます。</strong>やめても不利益はありません。</p>' +
+      '<p>氏名・メールアドレスなど、個人を特定できる情報は集めません。データは研究の目的にのみ使います。</p>',
+    consentCheck: '上の説明を読み、実験に参加することに同意します',
+    consentButton: '開始',
+    participantInfoPreamble: '<p>あなたについて教えてください(すべて必須)。</p>',
+    environmentPreamble: '<p>いまの環境について教えてください(すべて必須)。</p>',
+    formButton: '次へ',
+    preStartNotice:
+      '<p>始める前に、次のことをお願いします。</p>' +
+      '<ul>' +
+      '<li>スマートフォンは手の届かないところに置いてください</li>' +
+      '<li>パソコンやスマートフォンの通知をオフにしてください</li>' +
+      '<li>実験の途中で中断しないでください</li>' +
+      '<li>日本語入力をオフ(半角英数)にしてください</li>' +
+      '</ul>' +
+      '<p>準備ができたら Enter キーを押してください。</p>',
+    volumeAdjust:
+      '<p>音量を調整します。下のボタンで音を何度でも再生できます。</p>' +
+      '<p><strong>パソコン本体の音量で</strong>、はっきり聞こえて不快でない大きさに合わせてください。</p>' +
+      '<p class="notice">ここで合わせたあとは、最後まで音量を変えないでください。</p>',
+    volumePlayButton: '音を再生する',
+    volumeNextButton: '音量を合わせたので次へ',
+    lrIntro:
+      '<p>イヤホン・ヘッドホンの左右を確認します。</p>' +
+      '<p>「ピー」という音が左右どちらか片方の耳だけから聞こえます。聞こえた方のボタンを押してください。全部で4回です。</p>' +
+      '<p>準備ができたら Enter キーを押してください。</p>',
+    lrRetry: '<p class="notice">正しく答えられなかった問題がありました。左右が逆になっていないか確認して、もう一度行ってください。</p>',
+    // {n} と {total} を置き換えて使う
+    lrQuestion: '<p>{n}/{total}:どちらの耳から聞こえましたか?</p>',
+    lrLeft: '左',
+    lrRight: '右',
+    lrReplay: 'もう一度鳴らす',
+    lrFailEnd:
+      '<p>左右の確認ができなかったため、ここで終了します。</p>' +
+      '<p>ご協力ありがとうございました。このページを閉じてください。</p>',
 
     // ストループ課題(仮の文章。あとで差し替える)
     practiceIntro:

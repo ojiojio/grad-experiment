@@ -6,7 +6,15 @@ import { buildPractice, buildBaseline, buildMainSession } from './screens/stroop
 import { audio, unlockAudio, loadSounds } from './audio.js';
 import { nonContingentRange, generateNonContingentPositions, createSoundState } from './soundLogic.js';
 import { buildSessionBreak } from './screens/sessionBreak.js';
-import { sendProgress } from './send.js';
+import { sendProgress, sendLrFailure } from './send.js';
+import {
+  buildConsent,
+  buildParticipantInfo,
+  buildEnvironment,
+  buildNotice,
+  buildVolumeAdjust,
+  buildLrTest,
+} from './screens/preflight.js';
 
 // ファイル名に使う日時(YYYYMMDD_HHMMSS、端末の時刻)
 function formatDateTime(d) {
@@ -111,6 +119,22 @@ function main() {
     },
   };
 
+  // 開始前の画面(S7):説明と同意 → 参加者情報 → 環境の自己申告 → 開始前の注意 → 音量の調整 → 左右判定テスト
+  const lrSeeds = Array.from({ length: config.lrTestMaxAttempts }, nextSeed);
+  const preflight = {
+    timeline: [
+      buildConsent(config),
+      buildParticipantInfo(config),
+      buildEnvironment(config),
+      buildNotice(config),
+      buildVolumeAdjust(config),
+      buildLrTest(jsPsych, config, lrSeeds, {
+        debug: params.debug,
+        onFail: () => sendLrFailure(jsPsych, config, { pid: params.pid, startedAt }),
+      }),
+    ],
+  };
+
   const practiceSeeds = Array.from({ length: config.practiceMaxAttempts }, nextSeed);
   const practice = buildPractice(jsPsych, config, practiceSeeds);
   const baseline = buildBaseline(config, thresholdState, nextSeed());
@@ -194,7 +218,7 @@ function main() {
     },
   };
 
-  jsPsych.run([start, loading, ready, practice, baseline, ...sessions, end]);
+  jsPsych.run([start, loading, ready, preflight, practice, baseline, ...sessions, end]);
 }
 
 main();
