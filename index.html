@@ -10,6 +10,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-fullscreen@2.1.0/dist/index.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-html-button-response@2.1.0/dist/index.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-html-keyboard-response@2.2.0/dist/index.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-survey-likert@2.2.0/dist/index.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-call-function@2.1.0/dist/index.browser.min.js"></script>
     <style>
       html,
       body {
@@ -71,6 +73,30 @@
       }
       .instructions .notice {
         color: #FFEE00;
+      }
+      .rest-time {
+        font-size: 48px;
+        font-weight: bold;
+        text-align: center;
+      }
+      /* セッション後のアンケート(黒い背景で読めるように)。
+         プラグインが実行時に自分の CSS を後から足すので、フォームの id を付けて優先させる */
+      #jspsych-survey-likert-form .jspsych-survey-likert-preamble {
+        font-size: 20px;
+        line-height: 1.8;
+      }
+      #jspsych-survey-likert-form .jspsych-survey-likert-statement {
+        font-size: 20px;
+        padding-top: 32px;
+        color: #fff;
+      }
+      #jspsych-survey-likert-form .jspsych-survey-likert-opts {
+        font-size: 16px;
+      }
+      #jspsych-survey-likert-form .jspsych-survey-likert-opt-label {
+        line-height: 1.5;
+        color: #fff;
+        cursor: pointer;
       }
     </style>
   </head>

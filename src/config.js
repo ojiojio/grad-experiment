@@ -57,7 +57,20 @@ export const baseConfig = {
   soundRefractoryTrials: 10, // 鳴らしたあと、この試行数は鳴らさない
   nonContingentCount: 5, // 非随伴で1セッションに鳴らす回数(仮。CLAUDE.md「未決定」)
   soundVolume: 1.0, // 再生の音量(固定。参加者には PC 本体の音量で調整してもらう)
-  restSeconds: 120,
+  restSeconds: 120, // セッション間の休憩(最後のセッションの後は休憩なし)
+  restTickMs: 250, // 休憩のカウントダウン表示を更新する間隔
+
+  // 各セッション後のアンケート(S6)。5件法・全問必須。文言は CLAUDE.md「アンケート」のまま。
+  // name はデータの列名(値は 1〜5)。reversed は逆転項目の印で、画面には出さない(逆転は分析で行う)
+  sessionSurveyItems: [
+    { name: 'sq1', text: 'このセッション中、誰かがそばにいるように感じた', reversed: false },
+    { name: 'sq2', text: '音(または特に何も)が作業の妨げになった', reversed: false },
+    { name: 'sq3', text: '一人で作業しているという感覚が強かった', reversed: true },
+    { name: 'sq4', text: '課題に集中して取り組めた', reversed: false },
+    { name: 'sq5', text: '気が散ることなく落ち着いて作業できた', reversed: true },
+  ],
+  // 5件法の選択肢(左から 1〜5)。文言は両端だけ
+  likertLabels: ['1<br>全くそう思わない', '2', '3', '4', '5<br>とてもそう思う'],
 
   // 条件(S5)。soundType は soundFiles のキーで、sound_type 列の値にもなる
   // mode:none = 鳴らさない / contingent = 随伴(rt > 閾値)/ noncontingent = 非随伴(決めた位置)
@@ -112,6 +125,13 @@ export const baseConfig = {
     feedbackTimeout: '時間切れ',
     // {n} と {total} を置き換えて使う。どんな音が鳴るかは伝えない
     sessionStart: '<p>セッション{n}/{total}を始めます。準備ができたらEnter</p>',
+    // セッション間(S6)。{n} はセッション番号、{time} は残り時間(m:ss)。仮の文章
+    sessionSurveyPreamble: '<p>セッション{n}について、あてはまるものを選んでください(すべて必須)。</p>',
+    surveyButton: '次へ',
+    restCountdown:
+      '<p>休憩です。そのまま少し休んでください(スキップはできません)。</p>' +
+      '<p class="rest-time">残り {time}</p>',
+    restEnd: '<p>休憩は終わりです。準備ができたらEnter</p>',
     // 終了画面(仮の文章。S8 で送信と合わせて差し替える)
     mainEnd:
       '<p>ここまでです。ボタンを押してデータ(CSV)をダウンロードしてから、このページを閉じてください。</p>',
