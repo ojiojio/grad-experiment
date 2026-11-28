@@ -97,6 +97,7 @@ Web Audioで1kHz・0.5秒の音を左右どちらか片耳だけに鳴らす。�
 課題の行に付ける列:
 participant_id, order, block(practice/baseline/main), session_num, condition, sound_type(cough/nonsocial/none),
 trial_num, word, color, congruency, response, correct, rt, timed_out, sound_played, play_time_ms,
+audio_state(鳴らした行だけ。鳴らそうとした時点の AudioContext の state。running でなければ resume() してから鳴らす),
 threshold_used, window_n(閾値の計算に使った試行数), threshold_fallback, would_trigger, in_window(この試行をウィンドウに入れたか),
 practice_attempt(練習の行だけ。1回目/やり直しの2回目)
 最後に row_type=summary の行を1行入れる:基準ブロック終了時点の閾値(一致/不一致)、各セッションの再生回数とwould_triggerの回数、
