@@ -3,6 +3,8 @@ import { parseParams, checkEnvironment } from './checks.js';
 import { createRng, makeSeed } from './stimuli.js';
 import { createWindow, computeThreshold } from './threshold.js';
 import { buildPractice, buildBaseline, buildMainSession } from './screens/stroop.js';
+import { audio, unlockAudio, loadSounds } from './audio.js';
+import { nonContingentRange, generateNonContingentPositions, createSoundState } from './soundLogic.js';
 
 // ファイル名に使う日時(YYYYMMDD_HHMMSS、端末の時刻)
 function formatDateTime(d) {
@@ -21,30 +23,6 @@ function showError(text, message) {
   body.textContent = message;
   box.append(title, body);
   document.body.append(box);
-}
-
-// ---- 音 ----
-// S5 以降で使うので、ここで持っておく
-const audio = {
-  context: null,
-  buffers: {}, // { cough: AudioBuffer, nonsocial: AudioBuffer }
-};
-
-function unlockAudio() {
-  if (!audio.context) audio.context = new AudioContext();
-  if (audio.context.state === 'suspended') audio.context.resume();
-}
-
-async function loadSounds(soundFiles) {
-  const entries = Object.entries(soundFiles);
-  await Promise.all(
-    entries.map(async ([name, url]) => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-      const data = await res.arrayBuffer();
-      audio.buffers[name] = await audio.context.decodeAudioData(data);
-    }),
-  );
 }
 
 // ---- 起動 ----
@@ -83,8 +61,8 @@ function main() {
   });
 
   // 閾値のウィンドウ。基準ブロックで埋め、本番の最後まで引き継ぐ。
-  // lastWouldTrigger は would_trigger の休みを数えるためのもの(セッションごとに null に戻す)
-  const thresholdState = { window: createWindow(), lastWouldTrigger: null };
+  // sound は would_trigger の休みと「直前に鳴らしたか」を持つ(セッションごとに作り直す)
+  const thresholdState = { window: createWindow(), sound: createSoundState() };
 
   const start = {
     type: jsPsychFullscreen,
@@ -140,11 +118,24 @@ function main() {
     baselineWindow = thresholdState.window;
   };
 
-  // 本番(S4 では silent のセッションを1つだけ。order による順番は後のステップ)
-  const mainSession = buildMainSession(config, thresholdState, nextSeed(), {
-    sessionNum: 1,
-    condition: 'silent',
-    soundType: 'none',
+  // 本番:order の順で sessionsTotal セッション(アンケート・休憩・途中送信は後のステップ)
+  const sessions = config.conditionOrders[params.order].map((condition, i) => {
+    const { soundType, mode } = config.conditions[condition];
+    const positions =
+      mode === 'noncontingent'
+        ? generateNonContingentPositions({
+            ...nonContingentRange(config.mainTrialsPerSession, config),
+            count: config.nonContingentCount,
+            seed: nextSeed(),
+          })
+        : [];
+    return buildMainSession(config, thresholdState, nextSeed(), {
+      sessionNum: i + 1,
+      condition,
+      soundType,
+      mode,
+      positions,
+    });
   });
 
   // 終了画面:jsPsych の全データを CSV でダウンロードする(S8 で送信に置き換える)
@@ -158,13 +149,21 @@ function main() {
         const t = computeThreshold(baselineWindow, c, config);
         return `${c}: ${t.threshold === null ? 'null' : t.threshold.toFixed(1)}ms(n=${t.window_n}, fallback=${t.fallback})`;
       };
-      const main = jsPsych.data.get().filter({ block: 'main' });
-      const triggers = main.filter({ would_trigger: true }).select('trial_num').values;
+      const list = (rows) => rows.select('trial_num').values.join(', ') || 'なし';
+      const lines = config.conditionOrders[params.order].map((condition, i) => {
+        const rows = jsPsych.data.get().filter({ block: 'main', session_num: i + 1 });
+        const played = rows.filter({ sound_played: true });
+        const triggers = rows.filter({ would_trigger: true });
+        return (
+          `S${i + 1} ${condition}: ${rows.count()} 試行 / 再生 ${played.count()} 回(${list(played)})` +
+          ` / would_trigger ${triggers.count()} 回(${list(triggers)})`
+        );
+      });
       return (
         text.mainEnd +
         '<div class="debug-info">DEBUG 基準ブロック終了時の閾値<br>' +
         `${fmt('congruent')}<br>${fmt('incongruent')}<br>` +
-        `本番 ${main.count()} 試行 / would_trigger ${triggers.length} 回(試行 ${triggers.join(', ') || 'なし'})<br>` +
+        `${lines.join('<br>')}<br>` +
         `ファイル名: ${fileName}</div>`
       );
     },
@@ -182,7 +181,7 @@ function main() {
     },
   };
 
-  jsPsych.run([start, loading, ready, practice, baseline, mainSession, end]);
+  jsPsych.run([start, loading, ready, practice, baseline, ...sessions, end]);
 }
 
 main();

@@ -4,7 +4,8 @@
 
 import { generateTrials } from '../stimuli.js';
 import { computeThreshold, addToWindow } from '../threshold.js';
-import { isEligiblePosition, wouldTrigger } from '../soundLogic.js';
+import { createSoundState, soundStep } from '../soundLogic.js';
+import { playSound } from '../audio.js';
 
 // 画面下の対応表(色見本の■+白い文字。文字自体には色を付けない)
 export function keyLegendHtml(config) {
@@ -189,10 +190,12 @@ export function buildBaseline(config, state, seed) {
 // ---- 本番セッション ----
 // 「セッションN/5を始めます」→ mainTrialsPerSession 試行(フィードバックなし)。
 // state.window は基準ブロックから引き継ぎ、セッションをまたいでも消さない。
-// would_trigger(随伴なら鳴らしていたか)は全条件で記録する。true の試行を「仮に鳴らした」とみなし、
-// state.lastWouldTrigger で休みを数える(セッションの始めに null に戻す)。
-// S4 では音は鳴らさないので sound_played=false、次の試行の after_sound も false。
-export function buildMainSession(config, state, seed, { sessionNum, condition, soundType }) {
+// 音は mode で決める:none = 鳴らさない / contingent = 随伴 / noncontingent = positions の試行の直後。
+// would_trigger(随伴なら鳴らしていたか)は全条件で記録し、実際に鳴らしたか(sound_played)とは別に数える。
+// 音の状態(state.sound)はセッションの始めに作り直す。
+// 鳴らすときは、その試行の直後の ITI の開始と同時に鳴らし、時刻を単語試行の行の play_time_ms に入れる。
+// 鳴らした試行の次の試行は after_sound としてウィンドウに入れない。
+export function buildMainSession(config, state, seed, { sessionNum, condition, soundType, mode, positions = [] }) {
   const nTrials = config.mainTrialsPerSession;
   const trials = makeTrialList(nTrials, seed, config);
   const startHtml = config.text.sessionStart
@@ -200,11 +203,13 @@ export function buildMainSession(config, state, seed, { sessionNum, condition, s
     .replace('{total}', String(config.sessionsTotal));
   const start = instructionScreen(startHtml, config);
   start.on_finish = () => {
-    state.lastWouldTrigger = null;
+    state.sound = createSoundState();
   };
   const timeline = [start];
 
   for (const t of trials) {
+    // この試行の行(ITI で play_time_ms を書き込むために持っておく)
+    let row = null;
     const data = {
       ...fixedColumns('main', t),
       session_num: sessionNum,
@@ -214,13 +219,24 @@ export function buildMainSession(config, state, seed, { sessionNum, condition, s
     timeline.push(
       wordTrial(t, config, data, (d) => {
         const threshold = recordThreshold(d, t, state, config);
-        const eligible = isEligiblePosition(t.trial_num, nTrials, state.lastWouldTrigger, config);
-        d.would_trigger = wouldTrigger({ rt: d.rt, timed_out: d.timed_out, threshold }, eligible);
-        if (d.would_trigger) state.lastWouldTrigger = t.trial_num;
-        recordWindow(d, t, state, config, false);
+        const step = soundStep(
+          state.sound,
+          { trialNum: t.trial_num, nTrials, rt: d.rt, timed_out: d.timed_out, threshold },
+          { mode, positions },
+          config,
+        );
+        state.sound = step.state;
+        d.would_trigger = step.would_trigger;
+        d.sound_played = step.sound_played;
+        recordWindow(d, t, state, config, step.after_sound);
+        row = d;
       }),
     );
-    timeline.push(itiTrial(config));
+    const iti = itiTrial(config);
+    iti.on_start = () => {
+      if (row && row.sound_played) row.play_time_ms = playSound(soundType, config.soundVolume);
+    };
+    timeline.push(iti);
   }
   return { timeline };
 }
