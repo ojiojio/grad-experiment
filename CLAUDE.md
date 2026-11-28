@@ -16,6 +16,7 @@
 
 ## ディレクトリ
 - index.html / src/main.js(タイムラインの組み立て)/ src/config.js(調整する値はすべてここに置く)
+- src/checks.js(URL確認・環境確認の純粋な関数。main.js は読み込むと実行されるのでテスト用に分けてある)
 - src/stimuli.js / src/soundLogic.js / src/threshold.js / src/audio.js / src/screens/*.js
 - audio/throatclearingStereo.wav(咳払い)、audio/nonsocialStereo.wav(非社会音)
   - どちらも 0.864秒(38103サンプル)、44.1kHz・16bit・ステレオ、左後方45度にHRTF処理済み、RMSを揃えてある
