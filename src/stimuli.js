@@ -23,7 +23,7 @@ export function makeSeed() {
   return buf[0];
 }
 
-function shuffle(list, rng) {
+export function shuffle(list, rng) {
   const a = list.slice();
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
