@@ -6,7 +6,9 @@ import { buildPractice, buildBaseline, buildMainSession } from './screens/stroop
 import { audio, unlockAudio, loadSounds } from './audio.js';
 import { nonContingentRange, generateNonContingentPositions, createSoundState } from './soundLogic.js';
 import { buildSessionBreak } from './screens/sessionBreak.js';
-import { sendProgress, sendLrFailure } from './send.js';
+import { sendProgress, sendLrFailure, sendFinal } from './send.js';
+import { makeFileName, buildSummaryRow } from './summary.js';
+import { buildFinalSurvey } from './screens/finalSurvey.js';
 import {
   buildConsent,
   buildParticipantInfo,
@@ -60,7 +62,8 @@ function main() {
   const jsPsych = initJsPsych();
   // seed は1つだけ作ってデータに残し、各ブロックの刺激の seed はここから決める
   const seed = makeSeed();
-  const startedAt = formatDateTime(new Date());
+  const startedDate = new Date();
+  const startedAt = formatDateTime(startedDate);
   const seedRng = createRng(seed);
   const nextSeed = () => Math.floor(seedRng() * 4294967296);
   jsPsych.data.addProperties({
@@ -112,7 +115,7 @@ function main() {
         text.ready +
         '<div class="debug-info">' +
         `DEBUG<br>pid=${params.pid} / order=${params.order} / debug=${params.debug} / seed=${seed}<br>` +
-        `mainTrialsPerSession=${config.mainTrialsPerSession} / restSeconds=${config.restSeconds} / sendToOSF=${config.sendToOSF}<br>` +
+        `mainTrialsPerSession=${config.mainTrialsPerSession} / restSeconds=${config.restSeconds} / sendToDataPipe=${config.sendToDataPipe}<br>` +
         `AudioContext: ${audio.context.state}<br>${durations}` +
         '</div>'
       );
@@ -138,10 +141,14 @@ function main() {
   const practiceSeeds = Array.from({ length: config.practiceMaxAttempts }, nextSeed);
   const practice = buildPractice(jsPsych, config, practiceSeeds);
   const baseline = buildBaseline(config, thresholdState, nextSeed());
-  // debug 表示用に、基準ブロック終了時のウィンドウを残しておく
-  let baselineWindow = null;
+  // summary 行と debug 表示用に、基準ブロック終了時の閾値(一致/不一致)を残しておく
+  let baselineThresholds = null;
   baseline.on_timeline_finish = () => {
-    baselineWindow = thresholdState.window;
+    const win = thresholdState.window;
+    baselineThresholds = {
+      congruent: computeThreshold(win, 'congruent', config),
+      incongruent: computeThreshold(win, 'incongruent', config),
+    };
   };
 
   // 本番:order の順で sessionsTotal セッション。
@@ -173,52 +180,96 @@ function main() {
     return { timeline: [session, afterSession] };
   });
 
-  // 終了画面:jsPsych の全データを CSV でダウンロードする(S8 で送信に置き換える)
-  const fileName = `${params.pid}_${startedAt}_final.csv`;
-  const end = {
-    type: jsPsychHtmlButtonResponse,
-    choices: [text.downloadButton],
-    stimulus: () => {
-      if (!params.debug) return text.mainEnd;
-      const fmt = (c) => {
-        const t = computeThreshold(baselineWindow, c, config);
-        return `${c}: ${t.threshold === null ? 'null' : t.threshold.toFixed(1)}ms(n=${t.window_n}, fallback=${t.fallback})`;
-      };
-      const list = (rows) => rows.select('trial_num').values.join(', ') || 'なし';
-      const lines = config.conditionOrders[params.order].map((condition, i) => {
-        const rows = jsPsych.data.get().filter({ block: 'main', session_num: i + 1 });
-        const played = rows.filter({ sound_played: true });
-        const triggers = rows.filter({ would_trigger: true });
-        const survey = jsPsych.data.get().filter({ row_type: 'session_survey', session_num: i + 1 }).values()[0];
-        const answers = survey ? config.sessionSurveyItems.map((it) => `${it.name}=${survey[it.name]}`).join(' ') : 'なし';
-        return (
-          `S${i + 1} ${condition}: ${rows.count()} 試行 / 再生 ${played.count()} 回(${list(played)})` +
-          ` / would_trigger ${triggers.count()} 回(${list(triggers)}) / アンケート ${answers}`
-        );
-      });
-      return (
-        text.mainEnd +
-        '<div class="debug-info">DEBUG 基準ブロック終了時の閾値<br>' +
-        `${fmt('congruent')}<br>${fmt('incongruent')}<br>` +
-        `${lines.join('<br>')}<br>` +
-        `ファイル名: ${fileName}</div>`
-      );
-    },
-    on_load: () => {
-      // ボタンを押しても画面は終わらせず、何度でもダウンロードできるようにする
-      const button = document.querySelector('#jspsych-html-button-response-btngroup button');
-      button.addEventListener(
-        'click',
-        (e) => {
-          e.stopImmediatePropagation();
-          jsPsych.data.get().localSave('csv', fileName);
-        },
-        true,
+  // 全体アンケート → summary 行 → 終了画面
+  const finalSurvey = buildFinalSurvey(config, nextSeed());
+
+  const summary = {
+    type: jsPsychCallFunction,
+    func: () => {},
+    data: { row_type: 'summary' },
+    on_finish: (d) => {
+      Object.assign(
+        d,
+        buildSummaryRow({
+          rows: jsPsych.data.get().values(),
+          interactions: jsPsych.data.getInteractionData().values(),
+          baselineThresholds,
+          meta: {
+            userAgent: navigator.userAgent,
+            screenWidth: screen.width,
+            screenHeight: screen.height,
+            startedAt: startedDate.toISOString(),
+            endedAt: new Date().toISOString(),
+            seed,
+            debug: params.debug,
+          },
+          config,
+        }),
       );
     },
   };
 
-  jsPsych.run([start, loading, ready, preflight, practice, baseline, ...sessions, end]);
+  // 終了画面:最終データを送り、完了してから「閉じてOK」を出す。
+  // 失敗したとき・debug(送らない)のときは CSV のダウンロードボタンを出す(何度でも押せる)
+  const fileName = makeFileName(params.pid, startedAt, 'final');
+  const debugHtml = () => {
+    if (!params.debug) return '';
+    const fmt = (c) => {
+      const t = baselineThresholds && baselineThresholds[c];
+      if (!t) return `${c}: なし`;
+      return `${c}: ${t.threshold === null ? 'null' : t.threshold.toFixed(1)}ms(n=${t.window_n}, fallback=${t.fallback})`;
+    };
+    const list = (rows) => rows.select('trial_num').values.join(', ') || 'なし';
+    const lines = config.conditionOrders[params.order].map((condition, i) => {
+      const rows = jsPsych.data.get().filter({ block: 'main', session_num: i + 1 });
+      const played = rows.filter({ sound_played: true });
+      const triggers = rows.filter({ would_trigger: true });
+      const survey = jsPsych.data.get().filter({ row_type: 'session_survey', session_num: i + 1 }).values()[0];
+      const answers = survey ? config.sessionSurveyItems.map((it) => `${it.name}=${survey[it.name]}`).join(' ') : 'なし';
+      const sent = jsPsych.data.get().filter({ row_type: 'progress_send', session_num: i + 1 }).values()[0];
+      const sendInfo = sent ? `ok=${sent.send_ok} skipped=${sent.send_skipped}` : 'なし';
+      return (
+        `S${i + 1} ${condition}: ${rows.count()} 試行 / 再生 ${played.count()} 回(${list(played)})` +
+        ` / would_trigger ${triggers.count()} 回(${list(triggers)}) / アンケート ${answers} / 途中送信 ${sendInfo}`
+      );
+    });
+    const fs = jsPsych.data.get().filter({ row_type: 'final_survey' }).values()[0];
+    const fsInfo = fs
+      ? `順=${fs.fs_sound_order} cough=${fs.fs_human_cough}(再生${fs.fs_plays_cough}) nonsocial=${fs.fs_human_nonsocial}` +
+        `(再生${fs.fs_plays_nonsocial}) timing=${fs.fs_timing} 中断=${fs.fs_interrupted}`
+      : 'なし';
+    return (
+      '<div class="debug-info">DEBUG 基準ブロック終了時の閾値<br>' +
+      `${fmt('congruent')}<br>${fmt('incongruent')}<br>` +
+      `${lines.join('<br>')}<br>全体アンケート ${fsInfo}<br>` +
+      `ファイル名: ${fileName}</div>`
+    );
+  };
+
+  const end = {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: `<div class="instructions" id="end-screen">${text.endSending}</div>`,
+    choices: 'NO_KEYS',
+    on_load: () => {
+      const box = document.querySelector('#end-screen');
+      sendFinal(jsPsych, config, { pid: params.pid, startedAt }).then((result) => {
+        if (result.ok) {
+          box.innerHTML = text.endOk + debugHtml();
+          return;
+        }
+        if (!result.skipped) console.error('最終データを送信できませんでした', result);
+        box.innerHTML =
+          (result.skipped ? text.endDebug : text.endFail) +
+          `<p><button type="button" class="jspsych-btn" id="end-download">${text.downloadButton}</button></p>` +
+          debugHtml();
+        box.querySelector('#end-download').addEventListener('click', () => {
+          jsPsych.data.get().localSave('csv', fileName);
+        });
+      });
+    },
+  };
+
+  jsPsych.run([start, loading, ready, preflight, practice, baseline, ...sessions, finalSurvey, summary, end]);
 }
 
 main();
