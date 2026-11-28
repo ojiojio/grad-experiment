@@ -34,6 +34,12 @@ export const baseConfig = {
   maxRunLength: 2, // 文字色・単語が同じでよい連続回数の上限(3回連続は禁止)
   maxCongruencyRun: 4, // 一致・不一致が同じでよい連続回数の上限(5回連続は禁止)
 
+  // 閾値のスライディングウィンドウ(S3)
+  thresholdPercentile: 90, // 直近の反応時間の何パーセンタイルを閾値にするか
+  thresholdWindowSize: 20, // 同じ種類(一致/不一致)の直近何個を使うか
+  thresholdMinN: 8, // これ未満なら一致・不一致を合わせて計算する(threshold_fallback=true)
+  minValidRt: 200, // これ未満の rt はウィンドウに入れない(ms)
+
   // 本番(S4以降で使う)
   mainTrialsPerSession: 100,
   soundExcludeFirst: 10,
