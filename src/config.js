@@ -34,6 +34,15 @@ export const baseConfig = {
   maxRunLength: 2, // 文字色・単語が同じでよい連続回数の上限(3回連続は禁止)
   maxCongruencyRun: 4, // 一致・不一致が同じでよい連続回数の上限(5回連続は禁止)
 
+  // 試行(S3)
+  responseTimeoutMs: 5000, // 単語を表示する最大時間。これを過ぎたら時間切れ
+  itiMs: 1000, // 試行間の黒い画面
+  feedbackMs: 800, // 練習の ○/×/時間切れ の表示時間
+  practiceTrials: 20,
+  practicePassRate: 0.7, // 練習の正答率がこれ未満なら説明に戻ってやり直す
+  practiceMaxAttempts: 2, // 練習は最大2回(2回目は結果に関係なく先へ)
+  baselineTrials: 40,
+
   // 閾値のスライディングウィンドウ(S3)
   thresholdPercentile: 90, // 直近の反応時間の何パーセンタイルを閾値にするか
   thresholdWindowSize: 20, // 同じ種類(一致/不一致)の直近何個を使うか
@@ -57,7 +66,24 @@ export const baseConfig = {
       '<p>ボタンを押すと全画面になります。</p>',
     startButton: 'クリックして開始',
     loading: '<p>準備しています。しばらくお待ちください…</p>',
-    ready: '<p>準備完了</p>',
+    ready: '<p>準備ができました。Enter キーを押して進んでください。</p>',
+
+    // ストループ課題(仮の文章。あとで差し替える)
+    practiceIntro:
+      '<p>画面の中央に色の名前が表示されます。<br>' +
+      '<strong>文字の意味ではなく、文字の色</strong>に対応するキーをできるだけ速く、正確に押してください。</p>' +
+      '<p>D = あか / F = あお / J = みどり / K = きいろ<br>(対応表は画面の下にずっと表示されます)</p>' +
+      '<p>まず練習をします。押すたびに正解なら ○、まちがいなら × が出ます。</p>' +
+      '<p>準備ができたら Enter キーを押してください。</p>',
+    practiceRetry: '<p class="notice">正答率が低かったので、もう一度練習します。</p>',
+    baselineIntro:
+      '<p>練習は終わりです。</p>' +
+      '<p>ここからは ○ や × は出ません。同じように、文字の色に対応するキーをできるだけ速く、正確に押してください。</p>' +
+      '<p>準備ができたら Enter キーを押してください。</p>',
+    feedbackCorrect: '○',
+    feedbackWrong: '×',
+    feedbackTimeout: '時間切れ',
+    s3End: '<p>ここまでです(S3 の確認用)。このページを閉じてください。</p>',
     errorTitle: 'この実験を開始できません',
     errorInvalidUrl:
       'URLが正しくありません。受け取ったURLをそのまま開いているか確認してください。',
