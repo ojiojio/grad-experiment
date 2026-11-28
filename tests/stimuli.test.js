@@ -7,12 +7,20 @@ import { createRng, generateTrials } from '../src/stimuli.js';
 const colors = baseConfig.stroopColors;
 const ratio = baseConfig.congruentRatio;
 const maxRun = baseConfig.maxRunLength;
+const maxConRun = baseConfig.maxCongruencyRun;
 
 // 練習20・基準40・本番100・debug本番30
 const SIZES = [20, 40, 100, 30];
 
 function make(nTrials, seed) {
-  return generateTrials({ nTrials, congruentRatio: ratio, colors, maxRunLength: maxRun, seed });
+  return generateTrials({
+    nTrials,
+    congruentRatio: ratio,
+    colors,
+    maxRunLength: maxRun,
+    maxCongruencyRun: maxConRun,
+    seed,
+  });
 }
 
 function countBy(list, keyFn) {
@@ -70,12 +78,18 @@ function findViolation(trials, nTrials) {
     }
   }
 
-  // 文字色・単語・正解キーが maxRun+1 回連続しない
-  for (const field of ['color', 'word', 'correct_key']) {
+  // 文字色・単語・正解キーは maxRun 回まで、一致・不一致は maxConRun 回まで連続してよい
+  const limits = [
+    ['color', maxRun],
+    ['word', maxRun],
+    ['correct_key', maxRun],
+    ['congruency', maxConRun],
+  ];
+  for (const [field, limit] of limits) {
     let run = 1;
     for (let i = 1; i < trials.length; i++) {
       run = trials[i][field] === trials[i - 1][field] ? run + 1 : 1;
-      if (run > maxRun) return `${field} run of ${run} at ${i}`;
+      if (run > limit) return `${field} run of ${run} at ${i}`;
     }
   }
   return null;
@@ -94,6 +108,7 @@ test('config に4色と既定値がある', () => {
   );
   assert.equal(ratio, 0.5);
   assert.equal(maxRun, 2);
+  assert.equal(maxConRun, 4);
 });
 
 for (const n of SIZES) {
@@ -141,7 +156,13 @@ test('戻り値に seed が入る。省略しても整数の seed が返り、�
 });
 
 test('一致数が整数にならない入力は例外', () => {
-  assert.throws(() => generateTrials({ nTrials: 25, congruentRatio: 0.5, colors, maxRunLength: maxRun, seed: 1 }));
+  assert.throws(() =>
+    generateTrials({ nTrials: 25, congruentRatio: 0.5, colors, maxRunLength: maxRun, maxCongruencyRun: maxConRun, seed: 1 }),
+  );
+});
+
+test('連続の上限を渡し忘れると例外(条件が素通りしないように)', () => {
+  assert.throws(() => generateTrials({ nTrials: 20, congruentRatio: 0.5, colors, maxRunLength: maxRun, seed: 1 }));
 });
 
 test('createRng:同じ seed で同じ列、値は [0, 1)', () => {

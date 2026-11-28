@@ -32,6 +32,7 @@ export const baseConfig = {
   ],
   congruentRatio: 0.5, // 一致試行の割合(練習・基準・本番で共通)
   maxRunLength: 2, // 文字色・単語が同じでよい連続回数の上限(3回連続は禁止)
+  maxCongruencyRun: 4, // 一致・不一致が同じでよい連続回数の上限(5回連続は禁止)
 
   // 本番(S4以降で使う)
   mainTrialsPerSession: 100,

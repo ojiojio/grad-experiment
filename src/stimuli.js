@@ -45,17 +45,17 @@ function spreadEvenly(items, total, rng) {
   return out;
 }
 
-// 直前の maxRunLength 試行がすべて同じ値なら、同じ値の候補は置けない
-function breaksRun(sequence, candidate, field, maxRunLength) {
-  if (sequence.length < maxRunLength) return false;
-  for (let i = sequence.length - maxRunLength; i < sequence.length; i++) {
+// 直前の limit 試行がすべて同じ値なら、同じ値の候補は置けない
+function breaksRun(sequence, candidate, field, limit) {
+  if (sequence.length < limit) return false;
+  for (let i = sequence.length - limit; i < sequence.length; i++) {
     if (sequence[i][field] !== candidate[field]) return false;
   }
   return true;
 }
 
-// 山から1つずつランダムに引き、文字色・単語が連続しすぎる候補は除く。行き詰まったら null
-function orderOnce(pool, maxRunLength, rng) {
+// 山から1つずつランダムに引き、文字色・単語・一致/不一致が連続しすぎる候補は除く。行き詰まったら null
+function orderOnce(pool, maxRunLength, maxCongruencyRun, rng) {
   const rest = pool.slice();
   const sequence = [];
   while (rest.length > 0) {
@@ -64,6 +64,7 @@ function orderOnce(pool, maxRunLength, rng) {
       const c = rest[i];
       if (breaksRun(sequence, c, 'color', maxRunLength)) continue;
       if (breaksRun(sequence, c, 'word', maxRunLength)) continue;
+      if (breaksRun(sequence, c, 'congruency', maxCongruencyRun)) continue;
       ok.push(i);
     }
     if (ok.length === 0) return null;
@@ -76,12 +77,16 @@ function orderOnce(pool, maxRunLength, rng) {
 
 // 試行リストを作る。
 //   nTrials:試行数 / congruentRatio:一致の割合 / colors:config.stroopColors
-//   maxRunLength:同じ文字色・単語が続いてよい回数 / seed:省略すると自動で作る
+//   maxRunLength:同じ文字色・単語が続いてよい回数
+//   maxCongruencyRun:一致・不一致が続いてよい回数 / seed:省略すると自動で作る
 // 戻り値:{ seed, trials }。trials[i] = { trial_num, word, color, congruency, correct_key }
-export function generateTrials({ nTrials, congruentRatio, colors, maxRunLength, seed }) {
+export function generateTrials({ nTrials, congruentRatio, colors, maxRunLength, maxCongruencyRun, seed }) {
   const nCongruent = nTrials * congruentRatio;
   if (!Number.isInteger(nTrials) || nTrials <= 0 || !Number.isInteger(nCongruent)) {
     throw new Error(`一致試行の数が整数になりません(nTrials=${nTrials}, congruentRatio=${congruentRatio})`);
+  }
+  for (const [name, v] of [['maxRunLength', maxRunLength], ['maxCongruencyRun', maxCongruencyRun]]) {
+    if (!Number.isInteger(v) || v < 1) throw new Error(`${name} は1以上の整数にしてください(${v})`);
   }
   const nIncongruent = nTrials - nCongruent;
   const usedSeed = seed === undefined || seed === null ? makeSeed() : seed;
@@ -111,7 +116,7 @@ export function generateTrials({ nTrials, congruentRatio, colors, maxRunLength, 
 
   const pool = [...congruent, ...incongruent];
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const sequence = orderOnce(pool, maxRunLength, rng);
+    const sequence = orderOnce(pool, maxRunLength, maxCongruencyRun, rng);
     if (sequence) {
       return {
         seed: usedSeed,
