@@ -5,6 +5,8 @@ import { createWindow, computeThreshold } from './threshold.js';
 import { buildPractice, buildBaseline, buildMainSession } from './screens/stroop.js';
 import { audio, unlockAudio, loadSounds } from './audio.js';
 import { nonContingentRange, generateNonContingentPositions, createSoundState } from './soundLogic.js';
+import { buildSessionBreak } from './screens/sessionBreak.js';
+import { sendProgress } from './send.js';
 
 // ファイル名に使う日時(YYYYMMDD_HHMMSS、端末の時刻)
 function formatDateTime(d) {
@@ -118,7 +120,8 @@ function main() {
     baselineWindow = thresholdState.window;
   };
 
-  // 本番:order の順で sessionsTotal セッション(アンケート・休憩・途中送信は後のステップ)
+  // 本番:order の順で sessionsTotal セッション。
+  // 各セッションの後に アンケート → 途中経過の送信 → 休憩(最後のセッションの後は休憩なし)
   const sessions = config.conditionOrders[params.order].map((condition, i) => {
     const { soundType, mode } = config.conditions[condition];
     const positions =
@@ -129,13 +132,21 @@ function main() {
             seed: nextSeed(),
           })
         : [];
-    return buildMainSession(config, thresholdState, nextSeed(), {
-      sessionNum: i + 1,
+    const sessionNum = i + 1;
+    const session = buildMainSession(config, thresholdState, nextSeed(), {
+      sessionNum,
       condition,
       soundType,
       mode,
       positions,
     });
+    const afterSession = buildSessionBreak(config, {
+      sessionNum,
+      condition,
+      soundType,
+      send: () => sendProgress(jsPsych, config, { pid: params.pid, startedAt, sessionNum }),
+    });
+    return { timeline: [session, afterSession] };
   });
 
   // 終了画面:jsPsych の全データを CSV でダウンロードする(S8 で送信に置き換える)
@@ -154,9 +165,11 @@ function main() {
         const rows = jsPsych.data.get().filter({ block: 'main', session_num: i + 1 });
         const played = rows.filter({ sound_played: true });
         const triggers = rows.filter({ would_trigger: true });
+        const survey = jsPsych.data.get().filter({ row_type: 'session_survey', session_num: i + 1 }).values()[0];
+        const answers = survey ? config.sessionSurveyItems.map((it) => `${it.name}=${survey[it.name]}`).join(' ') : 'なし';
         return (
           `S${i + 1} ${condition}: ${rows.count()} 試行 / 再生 ${played.count()} 回(${list(played)})` +
-          ` / would_trigger ${triggers.count()} 回(${list(triggers)})`
+          ` / would_trigger ${triggers.count()} 回(${list(triggers)}) / アンケート ${answers}`
         );
       });
       return (
