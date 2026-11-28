@@ -30,18 +30,30 @@ export function buildSessionSurvey(config, { sessionNum, condition, soundType })
   };
 }
 
-// 途中経過の送信。send は Promise を返す関数(S8 で中身を作る)。失敗しても先へ進む
+// 途中経過の送信。send は { ok, status, skipped, error } の Promise を返す関数(send.js)。失敗しても先へ進む。
+// 結果は progress_send の行に残す(この行自体は送った CSV には入らない)
 export function buildSend(send, sessionNum) {
+  let result = null;
   return {
     type: jsPsychCallFunction,
     async: true,
     func: (done) => {
+      result = null;
       Promise.resolve()
         .then(send)
+        .then((r) => {
+          result = r;
+        })
         .catch((err) => console.error(err))
         .finally(() => done());
     },
     data: { row_type: 'progress_send', session_num: sessionNum },
+    on_finish: (d) => {
+      d.send_ok = result ? result.ok : false;
+      d.send_status = result ? result.status : null;
+      d.send_skipped = result ? result.skipped : false;
+      d.send_error = result ? result.error : null;
+    },
   };
 }
 

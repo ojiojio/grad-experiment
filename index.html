@@ -13,6 +13,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-survey-likert@2.2.0/dist/index.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-call-function@2.1.0/dist/index.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@jspsych/plugin-survey-html-form@2.1.0/dist/index.browser.min.js"></script>
+    <!-- DataPipe への送信(グローバル DataPipe.saveData) -->
+    <script src="https://unpkg.com/datapipe-client@0.2.0/dist/datapipe-client.browser.global.js"></script>
     <style>
       html,
       body {
@@ -116,6 +118,42 @@
       }
       #jspsych-survey-html-form-next {
         margin-top: 8px;
+      }
+      /* 全体アンケート */
+      .likert-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .likert-option {
+        flex: 1;
+        margin-right: 0;
+        text-align: center;
+        line-height: 1.4;
+        font-size: 16px;
+      }
+      .likert-option input {
+        display: block;
+        margin: 0 auto 6px;
+      }
+      .likert-option:has(input:disabled) {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .fs-locked {
+        margin-left: 12px;
+        color: #aaa;
+        font-size: 16px;
+      }
+      .fs-text-label {
+        margin-top: 12px;
+        font-weight: normal;
+      }
+      .instructions textarea {
+        width: 100%;
+        box-sizing: border-box;
+        font-size: 16px;
+        padding: 6px;
       }
       /* セッション後のアンケート(黒い背景で読めるように)。
          プラグインが実行時に自分の CSS を後から足すので、フォームの id を付けて優先させる */

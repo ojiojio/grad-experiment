@@ -180,9 +180,12 @@ export const baseConfig = {
     10: ['cough_nc', 'cough_c', 'nonsoc_c', 'silent', 'nonsoc_nc'],
   },
 
-  // 送信(S8で使う)
-  sendToOSF: true,
-  dataPipeExperimentId: '', // 未取得の間は空
+  // 全体アンケート(S8)。soundFiles のキー。画面に出す順は seed でランダムに決める
+  finalSurveySounds: ['cough', 'nonsocial'],
+
+  // 送信(S8)。DataPipe 経由で Google Drive に保存する
+  sendToDataPipe: true,
+  dataPipeExperimentId: '8RL3fJrFp1xg',
 
   // 画面の文言
   text: {
@@ -259,9 +262,29 @@ export const baseConfig = {
       '<p>休憩です。そのまま少し休んでください(スキップはできません)。</p>' +
       '<p class="rest-time">残り {time}</p>',
     restEnd: '<p>休憩は終わりです。準備ができたらEnter</p>',
-    // 終了画面(仮の文章。S8 で送信と合わせて差し替える)
-    mainEnd:
-      '<p>ここまでです。ボタンを押してデータ(CSV)をダウンロードしてから、このページを閉じてください。</p>',
+    // 全体アンケート(S8)。仮の文章。{n} は音の番号(画面に出す順)
+    finalSurveyPreamble: '<p>最後に、実験全体について教えてください。</p>',
+    finalSoundPlay: '音{n}を再生する',
+    finalSoundQuestion: '音{n}:この音は、人が出した音に聞こえた',
+    finalSoundLocked: '(再生すると答えられます)',
+    finalSoundNotPlayed: '<p class="notice">再生していない音があります。ボタンで再生してから答えてください。</p>',
+    finalTimingQuestion: '音の鳴るタイミングが、自分の反応と関係していると感じた',
+    finalInterruptQuestion: '実験の途中で、中断したり他のことをしたりしましたか',
+    finalInterruptYes: 'はい',
+    finalInterruptNo: 'いいえ',
+    finalInterruptDetail: '「はい」の場合、何をしたか書いてください(「はい」なら必須)',
+    finalFreeText: '実験について気づいたことや感想があれば、自由に書いてください(任意)',
+    finalSurveyButton: '次へ',
+
+    // 終了画面(S8)。仮の文章
+    endSending: '<p>データを送信しています。このページを閉じずに、しばらくお待ちください…</p>',
+    endOk:
+      '<p>データの送信が完了しました。ご協力ありがとうございました。</p>' +
+      '<p><strong>このページを閉じて終了してください。</strong></p>',
+    endFail:
+      '<p class="notice">データを送信できませんでした。</p>' +
+      '<p>下のボタンでデータ(CSV)をダウンロードし、実験者に送ってください。そのあと、このページを閉じてください。</p>',
+    endDebug: '<p>debug モードのため送信していません。下のボタンでデータ(CSV)をダウンロードできます。</p>',
     downloadButton: 'データをダウンロード(CSV)',
     errorTitle: 'この実験を開始できません',
     errorInvalidUrl:
@@ -283,7 +306,7 @@ export const debugOverrides = {
   soundExcludeLast: 5,
   nonContingentCount: 2, // 試行6〜25・休み10試行では最大2回
   restSeconds: 5,
-  sendToOSF: false,
+  sendToDataPipe: false,
 };
 
 export function getConfig(debug) {
