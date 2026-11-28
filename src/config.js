@@ -55,7 +55,32 @@ export const baseConfig = {
   soundExcludeFirst: 10, // 最初のこの試行数の直後は鳴らさない
   soundExcludeLast: 10, // 最後のこの試行数の直後は鳴らさない
   soundRefractoryTrials: 10, // 鳴らしたあと、この試行数は鳴らさない
+  nonContingentCount: 5, // 非随伴で1セッションに鳴らす回数(仮。CLAUDE.md「未決定」)
+  soundVolume: 1.0, // 再生の音量(固定。参加者には PC 本体の音量で調整してもらう)
   restSeconds: 120,
+
+  // 条件(S5)。soundType は soundFiles のキーで、sound_type 列の値にもなる
+  // mode:none = 鳴らさない / contingent = 随伴(rt > 閾値)/ noncontingent = 非随伴(決めた位置)
+  conditions: {
+    silent: { soundType: 'none', mode: 'none' },
+    cough_c: { soundType: 'cough', mode: 'contingent' },
+    cough_nc: { soundType: 'cough', mode: 'noncontingent' },
+    nonsoc_c: { soundType: 'nonsocial', mode: 'contingent' },
+    nonsoc_nc: { soundType: 'nonsocial', mode: 'noncontingent' },
+  },
+  // 条件の順番(Williams計画)。URL の order → 5セッションの条件
+  conditionOrders: {
+    1: ['silent', 'cough_c', 'nonsoc_nc', 'cough_nc', 'nonsoc_c'],
+    2: ['cough_c', 'cough_nc', 'silent', 'nonsoc_c', 'nonsoc_nc'],
+    3: ['cough_nc', 'nonsoc_c', 'cough_c', 'nonsoc_nc', 'silent'],
+    4: ['nonsoc_c', 'nonsoc_nc', 'cough_nc', 'silent', 'cough_c'],
+    5: ['nonsoc_nc', 'silent', 'nonsoc_c', 'cough_c', 'cough_nc'],
+    6: ['nonsoc_c', 'cough_nc', 'nonsoc_nc', 'cough_c', 'silent'],
+    7: ['nonsoc_nc', 'nonsoc_c', 'silent', 'cough_nc', 'cough_c'],
+    8: ['silent', 'nonsoc_nc', 'cough_c', 'nonsoc_c', 'cough_nc'],
+    9: ['cough_c', 'silent', 'cough_nc', 'nonsoc_nc', 'nonsoc_c'],
+    10: ['cough_nc', 'cough_c', 'nonsoc_c', 'silent', 'nonsoc_nc'],
+  },
 
   // 送信(S8で使う)
   sendToOSF: true,
@@ -109,6 +134,7 @@ export const debugOverrides = {
   mainTrialsPerSession: 30,
   soundExcludeFirst: 5,
   soundExcludeLast: 5,
+  nonContingentCount: 2, // 試行6〜25・休み10試行では最大2回
   restSeconds: 5,
   sendToOSF: false,
 };
