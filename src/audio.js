@@ -23,10 +23,14 @@ export async function loadSounds(soundFiles) {
   );
 }
 
-// 読み込んだ音 name をすぐに鳴らし、鳴らした時刻(performance.now())を返す
-export function playSound(name, volume) {
+// 読み込んだ音 name を鳴らす。戻り値:{ time, state }
+//   state:鳴らそうとした時点の audio.context.state(resume する前の値)
+//   time:鳴らした時刻(performance.now())。running でなければ resume() の完了を待ってから鳴らすので、その分遅れる
+export async function playSound(name, volume) {
   const buffer = audio.buffers[name];
   if (!buffer) throw new Error(`音が読み込まれていません(${name})`);
+  const state = audio.context.state;
+  if (state !== 'running') await audio.context.resume();
   const source = audio.context.createBufferSource();
   source.buffer = buffer;
   const gain = audio.context.createGain();
@@ -34,5 +38,5 @@ export function playSound(name, volume) {
   source.connect(gain).connect(audio.context.destination);
   const time = performance.now();
   source.start();
-  return time;
+  return { time, state };
 }

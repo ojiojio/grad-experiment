@@ -49,6 +49,7 @@ function fixedColumns(block, trial) {
     congruency: trial.congruency,
     sound_played: false,
     play_time_ms: null,
+    audio_state: null,
     would_trigger: null,
   };
 }
@@ -193,7 +194,8 @@ export function buildBaseline(config, state, seed) {
 // 音は mode で決める:none = 鳴らさない / contingent = 随伴 / noncontingent = positions の試行の直後。
 // would_trigger(随伴なら鳴らしていたか)は全条件で記録し、実際に鳴らしたか(sound_played)とは別に数える。
 // 音の状態(state.sound)はセッションの始めに作り直す。
-// 鳴らすときは、その試行の直後の ITI の開始と同時に鳴らし、時刻を単語試行の行の play_time_ms に入れる。
+// 鳴らすときは、その試行の直後の ITI の開始と同時に鳴らし、時刻を単語試行の行の play_time_ms に、
+// 鳴らそうとした時点の AudioContext の state を audio_state に入れる(running でなければ resume してから鳴らす)。
 // 鳴らした試行の次の試行は after_sound としてウィンドウに入れない。
 export function buildMainSession(config, state, seed, { sessionNum, condition, soundType, mode, positions = [] }) {
   const nTrials = config.mainTrialsPerSession;
@@ -234,7 +236,14 @@ export function buildMainSession(config, state, seed, { sessionNum, condition, s
     );
     const iti = itiTrial(config);
     iti.on_start = () => {
-      if (row && row.sound_played) row.play_time_ms = playSound(soundType, config.soundVolume);
+      if (!row || !row.sound_played) return;
+      const target = row;
+      playSound(soundType, config.soundVolume)
+        .then(({ time, state: audioState }) => {
+          target.play_time_ms = time;
+          target.audio_state = audioState;
+        })
+        .catch((err) => console.error(err));
     };
     timeline.push(iti);
   }
