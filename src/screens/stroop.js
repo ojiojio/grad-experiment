@@ -1,9 +1,10 @@
-// ストループ課題の画面(練習・基準ブロック)。jsPsych の試行を組み立てるだけで、
+// ストループ課題の画面(練習・基準ブロック・本番)。jsPsych の試行を組み立てるだけで、
 // 刺激の生成は stimuli.js、閾値の計算は threshold.js に任せる。
 // jsPsychHtmlKeyboardResponse は index.html で読み込んだグローバル。
 
 import { generateTrials } from '../stimuli.js';
 import { computeThreshold, addToWindow } from '../threshold.js';
+import { isEligiblePosition, wouldTrigger } from '../soundLogic.js';
 
 // 画面下の対応表(色見本の■+白い文字。文字自体には色を付けない)
 export function keyLegendHtml(config) {
@@ -146,9 +147,29 @@ export function buildPractice(jsPsych, config, seeds) {
   return { timeline: nodes };
 }
 
+// その試行を入れる前の閾値を d に記録する。戻り値は閾値の値(would_trigger の判定に使う)
+function recordThreshold(d, t, state, config) {
+  const th = computeThreshold(state.window, t.congruency, config);
+  d.threshold_used = th.threshold;
+  d.window_n = th.window_n;
+  d.threshold_fallback = th.fallback;
+  return th.threshold;
+}
+
+// 試行をウィンドウに入れ、入れたかを d.in_window に記録する
+function recordWindow(d, t, state, config, afterSound) {
+  const added = addToWindow(
+    state.window,
+    { congruency: t.congruency, correct: d.correct, rt: d.rt, timed_out: d.timed_out, after_sound: afterSound },
+    config,
+  );
+  state.window = added.window;
+  d.in_window = added.in_window;
+}
+
 // ---- 基準ブロック ----
 // baselineTrials 試行、無音、フィードバックなし。各試行で、その試行を入れる前の閾値を記録してから
-// ウィンドウに入れる。state.window は本番(S4)にそのまま引き継ぐ。
+// ウィンドウに入れる。state.window は本番にそのまま引き継ぐ。
 export function buildBaseline(config, state, seed) {
   const trials = makeTrialList(config.baselineTrials, seed, config);
   const timeline = [instructionScreen(config.text.baselineIntro, config)];
@@ -156,17 +177,47 @@ export function buildBaseline(config, state, seed) {
   for (const t of trials) {
     timeline.push(
       wordTrial(t, config, fixedColumns('baseline', t), (d) => {
-        const th = computeThreshold(state.window, t.congruency, config);
-        d.threshold_used = th.threshold;
-        d.window_n = th.window_n;
-        d.threshold_fallback = th.fallback;
-        const added = addToWindow(
-          state.window,
-          { congruency: t.congruency, correct: d.correct, rt: d.rt, timed_out: d.timed_out, after_sound: false },
-          config,
-        );
-        state.window = added.window;
-        d.in_window = added.in_window;
+        recordThreshold(d, t, state, config);
+        recordWindow(d, t, state, config, false);
+      }),
+    );
+    timeline.push(itiTrial(config));
+  }
+  return { timeline };
+}
+
+// ---- 本番セッション ----
+// 「セッションN/5を始めます」→ mainTrialsPerSession 試行(フィードバックなし)。
+// state.window は基準ブロックから引き継ぎ、セッションをまたいでも消さない。
+// would_trigger(随伴なら鳴らしていたか)は全条件で記録する。true の試行を「仮に鳴らした」とみなし、
+// state.lastWouldTrigger で休みを数える(セッションの始めに null に戻す)。
+// S4 では音は鳴らさないので sound_played=false、次の試行の after_sound も false。
+export function buildMainSession(config, state, seed, { sessionNum, condition, soundType }) {
+  const nTrials = config.mainTrialsPerSession;
+  const trials = makeTrialList(nTrials, seed, config);
+  const startHtml = config.text.sessionStart
+    .replace('{n}', String(sessionNum))
+    .replace('{total}', String(config.sessionsTotal));
+  const start = instructionScreen(startHtml, config);
+  start.on_finish = () => {
+    state.lastWouldTrigger = null;
+  };
+  const timeline = [start];
+
+  for (const t of trials) {
+    const data = {
+      ...fixedColumns('main', t),
+      session_num: sessionNum,
+      condition,
+      sound_type: soundType,
+    };
+    timeline.push(
+      wordTrial(t, config, data, (d) => {
+        const threshold = recordThreshold(d, t, state, config);
+        const eligible = isEligiblePosition(t.trial_num, nTrials, state.lastWouldTrigger, config);
+        d.would_trigger = wouldTrigger({ rt: d.rt, timed_out: d.timed_out, threshold }, eligible);
+        if (d.would_trigger) state.lastWouldTrigger = t.trial_num;
+        recordWindow(d, t, state, config, false);
       }),
     );
     timeline.push(itiTrial(config));

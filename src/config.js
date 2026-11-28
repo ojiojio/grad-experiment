@@ -49,10 +49,12 @@ export const baseConfig = {
   thresholdMinN: 8, // これ未満なら一致・不一致を合わせて計算する(threshold_fallback=true)
   minValidRt: 200, // これ未満の rt はウィンドウに入れない(ms)
 
-  // 本番(S4以降で使う)
+  // 本番
+  sessionsTotal: 5,
   mainTrialsPerSession: 100,
-  soundExcludeFirst: 10,
-  soundExcludeLast: 10,
+  soundExcludeFirst: 10, // 最初のこの試行数の直後は鳴らさない
+  soundExcludeLast: 10, // 最後のこの試行数の直後は鳴らさない
+  soundRefractoryTrials: 10, // 鳴らしたあと、この試行数は鳴らさない
   restSeconds: 120,
 
   // 送信(S8で使う)
@@ -83,7 +85,12 @@ export const baseConfig = {
     feedbackCorrect: '○',
     feedbackWrong: '×',
     feedbackTimeout: '時間切れ',
-    s3End: '<p>ここまでです(S3 の確認用)。このページを閉じてください。</p>',
+    // {n} と {total} を置き換えて使う。どんな音が鳴るかは伝えない
+    sessionStart: '<p>セッション{n}/{total}を始めます。準備ができたらEnter</p>',
+    // 終了画面(仮の文章。S8 で送信と合わせて差し替える)
+    mainEnd:
+      '<p>ここまでです。ボタンを押してデータ(CSV)をダウンロードしてから、このページを閉じてください。</p>',
+    downloadButton: 'データをダウンロード(CSV)',
     errorTitle: 'この実験を開始できません',
     errorInvalidUrl:
       'URLが正しくありません。受け取ったURLをそのまま開いているか確認してください。',
