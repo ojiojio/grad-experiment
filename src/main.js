@@ -1,47 +1,8 @@
 import { baseConfig, getConfig } from './config.js';
-
-// ---- URL確認 ----
-// pid と order が正しければ { ok: true, pid, order, debug }、そうでなければ { ok: false }
-export function parseParams(search, config) {
-  const params = new URLSearchParams(search);
-  const pid = params.get('pid');
-  const orderText = params.get('order');
-  const debug = params.get('debug') === '1';
-
-  if (pid === null || !config.pidPattern.test(pid)) return { ok: false };
-  if (orderText === null || !/^\d+$/.test(orderText)) return { ok: false };
-  const order = Number(orderText);
-  if (order < config.orderMin || order > config.orderMax) return { ok: false };
-
-  return { ok: true, pid, order, debug };
-}
-
-// ---- 環境確認 ----
-// 問題がなければ { ok: true }、あれば { ok: false, reason: 'mobile' | 'browser' | 'screen' }
-export function checkEnvironment(nav, scr, config) {
-  const ua = nav.userAgent || '';
-  const uaData = nav.userAgentData;
-
-  const isMobile =
-    (uaData && uaData.mobile === true) ||
-    config.mobileTokens.some((token) => ua.includes(token));
-  if (isMobile) return { ok: false, reason: 'mobile' };
-
-  let isAllowedBrowser;
-  if (uaData && Array.isArray(uaData.brands) && uaData.brands.length > 0) {
-    isAllowedBrowser = uaData.brands.some((b) => config.allowedBrandNames.includes(b.brand));
-  } else {
-    const isEdge = ua.includes('Edg/');
-    const isChrome =
-      ua.includes('Chrome/') && !config.excludedChromiumTokens.some((t) => ua.includes(t));
-    isAllowedBrowser = isEdge || isChrome;
-  }
-  if (!isAllowedBrowser) return { ok: false, reason: 'browser' };
-
-  if (scr.width < config.minScreenWidth) return { ok: false, reason: 'screen' };
-
-  return { ok: true };
-}
+import { parseParams, checkEnvironment } from './checks.js';
+import { createRng, makeSeed } from './stimuli.js';
+import { createWindow, computeThreshold } from './threshold.js';
+import { buildPractice, buildBaseline } from './screens/stroop.js';
 
 // ---- エラー画面(jsPsych を使わずに表示して止める) ----
 function showError(text, message) {
@@ -103,11 +64,19 @@ function main() {
   }
 
   const jsPsych = initJsPsych();
+  // seed は1つだけ作ってデータに残し、各ブロックの刺激の seed はここから決める
+  const seed = makeSeed();
+  const seedRng = createRng(seed);
+  const nextSeed = () => Math.floor(seedRng() * 4294967296);
   jsPsych.data.addProperties({
     participant_id: params.pid,
     order: params.order,
     debug: params.debug,
+    seed,
   });
+
+  // 閾値のウィンドウ。基準ブロックで埋め、本番(S4)の最後まで引き継ぐ
+  const thresholdState = { window: createWindow() };
 
   const start = {
     type: jsPsychFullscreen,
@@ -137,7 +106,7 @@ function main() {
 
   const ready = {
     type: jsPsychHtmlKeyboardResponse,
-    choices: 'NO_KEYS',
+    choices: ['Enter'],
     stimulus: () => {
       if (!params.debug) return text.ready;
       const durations = Object.entries(audio.buffers)
@@ -146,7 +115,7 @@ function main() {
       return (
         text.ready +
         '<div class="debug-info">' +
-        `DEBUG<br>pid=${params.pid} / order=${params.order} / debug=${params.debug}<br>` +
+        `DEBUG<br>pid=${params.pid} / order=${params.order} / debug=${params.debug} / seed=${seed}<br>` +
         `mainTrialsPerSession=${config.mainTrialsPerSession} / restSeconds=${config.restSeconds} / sendToOSF=${config.sendToOSF}<br>` +
         `AudioContext: ${audio.context.state}<br>${durations}` +
         '</div>'
@@ -154,7 +123,30 @@ function main() {
     },
   };
 
-  jsPsych.run([start, loading, ready]);
+  const practiceSeeds = Array.from({ length: config.practiceMaxAttempts }, nextSeed);
+  const practice = buildPractice(jsPsych, config, practiceSeeds);
+  const baseline = buildBaseline(config, thresholdState, nextSeed());
+
+  // S3 の確認用の終わりの画面(S4 で本番に置き換える)
+  const s3End = {
+    type: jsPsychHtmlKeyboardResponse,
+    choices: 'NO_KEYS',
+    stimulus: () => {
+      if (!params.debug) return text.s3End;
+      const w = thresholdState.window;
+      const fmt = (c) => {
+        const t = computeThreshold(w, c, config);
+        return `${c}: ${t.threshold === null ? 'null' : t.threshold.toFixed(1)}ms(n=${t.window_n}, fallback=${t.fallback})`;
+      };
+      return (
+        text.s3End +
+        '<div class="debug-info">DEBUG 基準ブロック終了時の閾値<br>' +
+        `${fmt('congruent')}<br>${fmt('incongruent')}</div>`
+      );
+    },
+  };
+
+  jsPsych.run([start, loading, ready, practice, baseline, s3End]);
 }
 
 main();

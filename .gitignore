@@ -1,0 +1,7 @@
+# 個人情報・テストデータはリポジトリに入れない
+participants*.csv
+id_table*
+data/
+*.csv
+.DS_Store
+node_modules/
