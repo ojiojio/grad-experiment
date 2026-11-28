@@ -2,7 +2,13 @@ import { baseConfig, getConfig } from './config.js';
 import { parseParams, checkEnvironment } from './checks.js';
 import { createRng, makeSeed } from './stimuli.js';
 import { createWindow, computeThreshold } from './threshold.js';
-import { buildPractice, buildBaseline } from './screens/stroop.js';
+import { buildPractice, buildBaseline, buildMainSession } from './screens/stroop.js';
+
+// ファイル名に使う日時(YYYYMMDD_HHMMSS、端末の時刻)
+function formatDateTime(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
 
 // ---- エラー画面(jsPsych を使わずに表示して止める) ----
 function showError(text, message) {
@@ -66,6 +72,7 @@ function main() {
   const jsPsych = initJsPsych();
   // seed は1つだけ作ってデータに残し、各ブロックの刺激の seed はここから決める
   const seed = makeSeed();
+  const startedAt = formatDateTime(new Date());
   const seedRng = createRng(seed);
   const nextSeed = () => Math.floor(seedRng() * 4294967296);
   jsPsych.data.addProperties({
@@ -75,8 +82,9 @@ function main() {
     seed,
   });
 
-  // 閾値のウィンドウ。基準ブロックで埋め、本番(S4)の最後まで引き継ぐ
-  const thresholdState = { window: createWindow() };
+  // 閾値のウィンドウ。基準ブロックで埋め、本番の最後まで引き継ぐ。
+  // lastWouldTrigger は would_trigger の休みを数えるためのもの(セッションごとに null に戻す)
+  const thresholdState = { window: createWindow(), lastWouldTrigger: null };
 
   const start = {
     type: jsPsychFullscreen,
@@ -126,27 +134,55 @@ function main() {
   const practiceSeeds = Array.from({ length: config.practiceMaxAttempts }, nextSeed);
   const practice = buildPractice(jsPsych, config, practiceSeeds);
   const baseline = buildBaseline(config, thresholdState, nextSeed());
+  // debug 表示用に、基準ブロック終了時のウィンドウを残しておく
+  let baselineWindow = null;
+  baseline.on_timeline_finish = () => {
+    baselineWindow = thresholdState.window;
+  };
 
-  // S3 の確認用の終わりの画面(S4 で本番に置き換える)
-  const s3End = {
-    type: jsPsychHtmlKeyboardResponse,
-    choices: 'NO_KEYS',
+  // 本番(S4 では silent のセッションを1つだけ。order による順番は後のステップ)
+  const mainSession = buildMainSession(config, thresholdState, nextSeed(), {
+    sessionNum: 1,
+    condition: 'silent',
+    soundType: 'none',
+  });
+
+  // 終了画面:jsPsych の全データを CSV でダウンロードする(S8 で送信に置き換える)
+  const fileName = `${params.pid}_${startedAt}_final.csv`;
+  const end = {
+    type: jsPsychHtmlButtonResponse,
+    choices: [text.downloadButton],
     stimulus: () => {
-      if (!params.debug) return text.s3End;
-      const w = thresholdState.window;
+      if (!params.debug) return text.mainEnd;
       const fmt = (c) => {
-        const t = computeThreshold(w, c, config);
+        const t = computeThreshold(baselineWindow, c, config);
         return `${c}: ${t.threshold === null ? 'null' : t.threshold.toFixed(1)}ms(n=${t.window_n}, fallback=${t.fallback})`;
       };
+      const main = jsPsych.data.get().filter({ block: 'main' });
+      const triggers = main.filter({ would_trigger: true }).select('trial_num').values;
       return (
-        text.s3End +
+        text.mainEnd +
         '<div class="debug-info">DEBUG 基準ブロック終了時の閾値<br>' +
-        `${fmt('congruent')}<br>${fmt('incongruent')}</div>`
+        `${fmt('congruent')}<br>${fmt('incongruent')}<br>` +
+        `本番 ${main.count()} 試行 / would_trigger ${triggers.length} 回(試行 ${triggers.join(', ') || 'なし'})<br>` +
+        `ファイル名: ${fileName}</div>`
+      );
+    },
+    on_load: () => {
+      // ボタンを押しても画面は終わらせず、何度でもダウンロードできるようにする
+      const button = document.querySelector('#jspsych-html-button-response-btngroup button');
+      button.addEventListener(
+        'click',
+        (e) => {
+          e.stopImmediatePropagation();
+          jsPsych.data.get().localSave('csv', fileName);
+        },
+        true,
       );
     },
   };
 
-  jsPsych.run([start, loading, ready, practice, baseline, s3End]);
+  jsPsych.run([start, loading, ready, practice, baseline, mainSession, end]);
 }
 
 main();
